@@ -1,0 +1,45 @@
+name: Publish Smart Batch for Android
+
+# Manual release of the signed demo. Keep signing keys out of the repository.
+# The expected checksum pins this release to the reviewed APK.
+on:
+  workflow_dispatch:
+    inputs:
+      apk_base64:
+        description: 'Base64 of the signed Smart_Batch.apk (version 1.0, one line)'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Verify the signed package against its release checksum
+        env:
+          APK_BASE64: ${{ inputs.apk_base64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$APK_BASE64" | base64 --decode > Smart_Batch.apk
+          echo 'e18375b56a31f562036094e4cbddb252145be4cd86ee6189c532897a5dbf3e22  Smart_Batch.apk' | sha256sum --check -
+          unzip -tq Smart_Batch.apk
+
+      - name: Create the Android 1.0 demo release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release create v1.0.0 Smart_Batch.apk \
+            --target "$GITHUB_SHA" \
+            --title 'Smart Batch for Android 1.0' \
+            --notes 'Download **Smart_Batch.apk** below to open the [Smart Batch demo](https://smartbatch-bakes.streamlit.app/) on Android 8.0 or later. Requires internet access and an up-to-date Android WebView.
+
+          Use sample data only. All orders are simulated and no payments are collected.
+
+          SHA-256: `e18375b56a31f562036094e4cbddb252145be4cd86ee6189c532897a5dbf3e22`'
